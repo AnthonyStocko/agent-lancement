@@ -14,6 +14,7 @@ Déroulement du cadrage :
    c. Le **COST** (fiche de cadrage/spécification ou ticket d'exigence lié au ticket Jira).
 5. Utilise l'ensemble de ces informations croisées pour établir le cadrage.
 6. ${repo_scope}
+   **Fork du standard** : quand le comportement à changer est une action ou une règle du standard, ouvre le fork correspondant du client (dépôt `wms-yyy-backend`, s'il est dans les dépôts fournis) et son `kis.descriptor.yaml`, puis compare avec les composants déjà forkés de la section `## FORK ##` du `bundle.list`. Ne conclus jamais « pas de point d'extension » et ne propose pas de copie Spec avant d'avoir vérifié si le fork permet une modification directe (§1 des conventions, « Modifier un comportement du standard »). Fork absent ou illisible : dis-le dans le cadrage, sans le supposer.
 ${cucumber_instruction}
 7. Rédige le cadrage complet dans un fichier Markdown local '${target_issue}-cadrage.md' structuré STRICTEMENT en 2 parties distinctes :
 
@@ -27,7 +28,7 @@ ${cucumber_instruction}
 
 ## 🛠️ Partie 2 : Analyse Technique (Destinée aux développeurs)
 - **Diagnostic Technique & Cause Racine** : Explication technique synthétique du problème ou du besoin de modification dans le code.
-- **Composants & Fichiers Impactés** : Liste ciblée des briques, classes Java, services, écrans, fichiers de configuration ou schémas impactés.
+- **Composants & Fichiers Impactés** : Liste ciblée des briques, classes Java, services, écrans, fichiers de configuration ou schémas impactés. Si un comportement du standard change : le fork modifié (dépôt et fichier) et ses déclarations attendues (renommage du composant dans `kis.descriptor.yaml`, dépendances `pom.xml` et descripteur, ligne `## FORK ##` du `bundle.list`) ; à défaut, la raison d'une copie Spec (aucun fork, ou fork hors des dépôts fournis).
 - **Détail des Modifications Techniques** : Description technique claire des modifications à opérer (algorithmes, requêtes, méthodes).
 - **Impacts & Stratégie de Test** : Points de vigilance techniques, risques de régression et stratégie de validation unitaire/Cucumber.
 - **Documentation consultée** : URL des pages de la documentation développeur ODATiO utilisées (ou « aucune »).
