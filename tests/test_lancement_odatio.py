@@ -76,3 +76,45 @@ def test_conventions_fork_rule_is_generic(conventions):
     assert set(re.findall(r"\bSpec[A-Z]\w*", rule)) <= {"SpecXxx"}, "aucune classe réelle"
     assert set(re.findall(r"`([a-z0-9-]+)/", rule)) <= {"xxx", "a-sis"}, "aucun préfixe client"
     assert set(re.findall(r"\bwms-[\w-]+-backend\b", rule)) <= {"wms-yyy-backend"}, "aucun dépôt réel"
+
+
+CADRAGE_FORK_RULE = "**Fork du standard**"
+IMPACTED = "**Composants & Fichiers Impactés**"
+
+
+@pytest.fixture(scope="module")
+def cadrage_rendered(main_module):
+    with open(os.path.join(main_module.DEFAULT_PROMPTS_DIR, "cadrage.md"), encoding="utf-8") as f:
+        names = set(re.findall(r"\$\{(\w+)\}", f.read()))
+    return main_module.render_prompt("cadrage", **{k: f"<{k}>" for k in names})
+
+
+def _line(text, start):
+    begin = text.index(start)
+    return text[begin:text.index("\n", begin)]
+
+
+def test_cadrage_prompt_checks_the_fork_before_a_spec_copy(cadrage_rendered):
+    rule = _line(cadrage_rendered, CADRAGE_FORK_RULE)
+    assert "fork" in rule and "kis.descriptor.yaml" in rule and "bundle.list" in rule and "## FORK ##" in rule
+    assert "pas de point d'extension" in rule and "copie Spec" in rule
+    assert "§1 des conventions" in rule
+    assert "absent ou illisible" in rule, "fork inaccessible : signalé, jamais supposé"
+
+
+def test_cadrage_fork_rule_sits_in_the_analysis(cadrage_rendered):
+    # Consigne d'exploration du code (étape 6), avant la rédaction (étape 7)
+    assert cadrage_rendered.index("6. <repo_scope>") < cadrage_rendered.index(CADRAGE_FORK_RULE) \
+        < cadrage_rendered.index("\n7. ")
+    impacted = _line(cadrage_rendered, IMPACTED)
+    assert cadrage_rendered.index("Partie 2") < cadrage_rendered.index(IMPACTED)
+    assert "fork modifié" in impacted and "## FORK ##" in impacted and "kis.descriptor.yaml" in impacted
+    assert "raison d'une copie Spec" in impacted
+
+
+def test_cadrage_fork_rule_is_generic(cadrage_rendered):
+    added = _line(cadrage_rendered, CADRAGE_FORK_RULE) + "\n" + _line(cadrage_rendered, IMPACTED)
+    assert not re.search(r"\b[A-Z]{2,}-\d+\b", added), "aucune clé de ticket"
+    assert set(re.findall(r"\bSpec[A-Z]\w*", added)) <= {"SpecXxx"}, "aucune classe réelle"
+    assert set(re.findall(r"`([a-z0-9-]+)/", added)) <= {"xxx", "a-sis"}, "aucun préfixe client"
+    assert set(re.findall(r"\bwms-[\w-]+-backend\b", added)) <= {"wms-yyy-backend"}, "aucun dépôt réel"
