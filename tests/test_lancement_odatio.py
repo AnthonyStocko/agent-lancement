@@ -40,3 +40,39 @@ def test_prompts_carry_the_doc_block_and_keep_their_rules(main_module, name):
 def test_cadrage_prompt_cites_the_consulted_documentation(main_module):
     with open(os.path.join(main_module.DEFAULT_PROMPTS_DIR, "cadrage.md"), encoding="utf-8") as f:
         assert "**Documentation consultée**" in f.read()
+
+
+FORK_RULE = "**Modifier un comportement du standard**"
+
+
+@pytest.fixture(scope="module")
+def conventions(main_module):
+    path = os.path.join(main_module.DEFAULT_PROMPTS_DIR, "odatio-specific-code-conventions-dev.md")
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def _section(text, start, end):
+    return text[text.index(start):text.index(end)]
+
+
+def test_conventions_section1_carries_fork_rule(conventions):
+    section = _section(conventions, "## 1. ", "## 2. ")
+    assert FORK_RULE in section
+    assert "fork" in section and "SPECIFIC" in section
+    # Les déclarations qui cassent au runtime et non au build restent citées
+    assert "kis.descriptor.yaml" in section and "pom.xml" in section and "## FORK ##" in section
+
+
+def test_conventions_naming_rule_mentions_fork_exception(conventions):
+    section = _section(conventions, "## 2. ", "## 3. ")
+    assert "sans exception" not in section
+    assert "§1" in section and "fork" in section and "SPECIFIC" in section
+
+
+def test_conventions_fork_rule_is_generic(conventions):
+    rule = _section(conventions, FORK_RULE, "## 2. ")
+    assert not re.search(r"\b[A-Z]{2,}-\d+\b", rule), "aucune clé de ticket"
+    assert set(re.findall(r"\bSpec[A-Z]\w*", rule)) <= {"SpecXxx"}, "aucune classe réelle"
+    assert set(re.findall(r"`([a-z0-9-]+)/", rule)) <= {"xxx", "a-sis"}, "aucun préfixe client"
+    assert set(re.findall(r"\bwms-[\w-]+-backend\b", rule)) <= {"wms-yyy-backend"}, "aucun dépôt réel"

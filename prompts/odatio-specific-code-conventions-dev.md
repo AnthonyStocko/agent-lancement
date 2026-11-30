@@ -30,11 +30,26 @@ Chaque domaine contient les modules `-datamodel`, `-datarepository`, `-core`, `-
 **Règle de placement** : un composant va dans le domaine de l'entité standard qu'il manipule
 principalement, pas dans celui du processus qui l'appelle.
 
+**Modifier un comportement du standard** : si l'action à changer vit dans un fork du standard
+(dépôts `wms-yyy-backend` ci-dessus), la modifier **dans le fork** : changement minimal, signalé
+par un commentaire `SPECIFIC xxx`. Ne pas en copier le code dans un nouveau composant `SpecXxx`.
+Raison : une copie diverge du standard à chaque montée de version et double le code à tester.
+
+Un fork modifié demande :
+
+1. dans son `kis.descriptor.yaml`, renommer le composant (`a-sis/…` → `xxx/…`), lui donner la
+   version du projet spécifique (§9) et faire pointer `properties.path` vers le package d'origine ;
+2. pour chaque composant spécifique utilisé (ex. `xxx/spec-<domaine>-datarepository`), la
+   dépendance dans son `pom.xml` **et** dans le bloc du composant de son `kis.descriptor.yaml` (§9.1) ;
+3. une ligne dans la section `## FORK ##` de `bundle.list` (§10).
+
 ---
 
 ## 2. Nommage
 
-Tout ce qui est spécifique est préfixé `Spec` / `spec-` / `spec_`, sans exception.
+Tout ce qui est spécifique est préfixé `Spec` / `spec-` / `spec_`. Seule exception : la
+modification minimale d'un fork du standard (§1), qui garde les noms du standard et se signale
+par un commentaire `SPECIFIC xxx`.
 
 | Élément | Convention | Exemple |
 |---|---|---|
