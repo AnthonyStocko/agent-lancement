@@ -578,6 +578,28 @@ et confronter le résultat aux `test-dependencies` du bloc. Même principe avec 
 test alors que ses tests en utilisaient quatre (corrigé). Les blocs du module `-action` sont, eux,
 exacts : ils servent de modèle.
 
+### 9.4 Jamais de dépendance cyclique
+
+Avant d'ajouter une dépendance (`pom.xml` **ou** `kis.descriptor.yaml`), **vérifier qu'elle ne crée
+pas de cycle** : si A va dépendre de B, B ne doit dépendre de A ni directement ni par
+transitivité (B → C → A). Un cycle casse l'ordre de build Maven (`The projects in the reactor
+contain a cyclic reference`) ou, côté KIS, empêche la résolution des composants au démarrage.
+
+Contrôle obligatoire avant d'ajouter A → B :
+
+```bash
+# Maven : B (et ses dépendances) ne doit pas déjà tirer A
+mvn -q dependency:tree -pl <module-B> | grep "<artifactId-A>"
+# KIS : le bloc de B et ceux qu'il référence ne doivent pas citer A
+grep -n "<nom-composant-A>" <module-B>/kis.descriptor.yaml
+```
+
+Le sens des dépendances suit les couches : `-datamodel` ← `-datarepository` ← `-rule` ←
+`-action` ← UI / `-app`. Une couche basse ne dépend **jamais** d'une couche haute. Si le besoin
+semble l'exiger, c'est le code qui est mal placé : le déplacer vers le module le plus bas commun
+(ou extraire une interface) plutôt que d'ajouter la dépendance inverse. Si aucun déplacement n'est
+possible, **s'arrêter et le signaler** au lieu de créer le cycle.
+
 ---
 
 ## 10. `bundle.list`
@@ -957,7 +979,8 @@ C'est le cas le plus fréquent (correctif, ajustement IHM), et celui où les oub
 cher parce que le build reste vert.
 
 1. **Nouveaux `import` ?** → `dependencies` / `test-dependencies` du bloc du composant dans
-   `kis.descriptor.yaml` (§9.1, §9.3) — en noms de composants KIS, pas d'artefacts Maven (§9.2)
+   `kis.descriptor.yaml` (§9.1, §9.3) — en noms de composants KIS, pas d'artefacts Maven (§9.2) —
+   **et vérifier que la nouvelle dépendance ne crée aucun cycle** (§9.4)
 2. **Nouveau `@In` / `@Out` ?** → jamais renommer un existant ; mettre à jour le `.adoc` (§14)
 3. **Nouveau champ sur une entité existante ?** → quatre choses vont ensemble, et le build reste
    vert si l'une manque : la clé `specXxx.champ` dans les **deux** i18n du `-datamodel` (§3.4),
