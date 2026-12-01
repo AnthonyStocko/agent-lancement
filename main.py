@@ -17,7 +17,7 @@ from agent_socle.cli import CLAUDE_EFFORT_ENV, CLAUDE_MODEL_ENV, ODATIO_DOCS_STE
 from agent_socle.depots import STD_LOCAL_ROOT, STD_READER, detect_odatio_version, ensure_cucumber_std_repo, ensure_local_repo
 from agent_socle.jira_tools import get_epic_children, get_full_jira_issue_context, std_only_projects, update_jira_release_note
 from agent_socle.memory_tools import _extract_recap, get_capitalized_experience, save_cadrage_memory, save_patch_memory, save_refine_feedback
-from tools import analysis_publication, estimation
+from tools import analysis_publication, dependency_cycles, estimation
 from tools.epic_tools import _restore_keys as restore_epic_keys, attach_existing_analyses, draft_tasks, epic_manifest_path, load_epic_manifest, missing_analyses, save_epic_manifest, sync_epic_tasks
 from dotenv import load_dotenv
 
@@ -405,8 +405,12 @@ def main():
                        claude_effort_level)
 
     if returncode == 0 and not session_limit_hit:
+        # Contrôle sans IA des dépendances cycliques : bloquant pour un patch, signalé dans l'analyse sinon
+        if not check_dependency_cycles(args.step, target_issue, cadrage_file, local_client_repo, run_started_at):
+            print(f"\n=== Étape {args.step.upper()} bloquée pour {target_issue} : dépendance cyclique ===")
+            sys.exit(1)
         print(f"\n=== Étape {args.step.upper()} terminée avec succès pour {target_issue} ===")
-        
+
         # Chiffrage : total recalculé sans IA (somme des activités) avant mémoire et relecture
         if args.step in ("cadrage", "refine") and produced(cadrage_file, run_started_at):
             finalize_estimation(cadrage_file, target_project)
@@ -473,6 +477,42 @@ def main():
         print(f"\n=== Étape {args.step.upper()} interrompue pour {target_issue} (Code: {returncode}) ===")
         # Quota atteint : Claude peut sortir en code 0, on signale quand même l'échec
         sys.exit(returncode or 1)
+
+
+def check_dependency_cycles(step: str, issue: str, cadrage_file: str, client_repo: str, started_at: float) -> bool:
+    """
+    Cycles introduits par les patchs de l'exécution (bloquant : False) ou annoncés par les analyses produites
+    (signalés en tête de l'analyse pour la relecture, non bloquant). True si l'étape peut continuer.
+    """
+    try:
+        graph = dependency_cycles.DependencyGraph(client_repo)
+        if step == "patch":
+            patches = [f for f in os.listdir(".") if f.startswith(f"{issue}-") and f.endswith(".patch")
+                       and os.path.getmtime(f) >= started_at]
+            cycles = [(p, f, m) for p in patches for f, m in dependency_cycles.check_patch(_read_text(p), client_repo, graph)]
+            for patch, path, message in cycles:
+                print(f"[DÉPENDANCES] ❌ {patch} ({path}) : {message}")
+            if cycles:
+                print("[DÉPENDANCES] ❌ Patch non attaché à Jira : corriger le code (déplacer le traitement vers le "
+                      "domaine qui dépend déjà de l'autre, ou extraire une interface) puis relancer le patch.")
+                return False
+            print(f"[DÉPENDANCES] ✅ Aucun cycle dans les dépendances ajoutées par le patch ({len(patches)} fichier(s)).")
+            return True
+        analyses = [cadrage_file] if step in ("cadrage", "refine") else []
+        if step == "epic-cadrage":
+            analyses = [t["file"] for t in load_epic_manifest(issue).get("tasks", []) if t.get("file")]
+        for analysis in [a for a in analyses if produced(a, started_at)]:
+            cycles = dependency_cycles.check_analysis(_read_text(analysis), client_repo, graph)
+            for message in cycles:
+                print(f"[DÉPENDANCES] ⚠️ {os.path.basename(analysis)} : {message}")
+            if cycles:
+                with open(analysis, "a", encoding="utf-8") as f:
+                    f.write("\n\n> ⚠️ **Contrôle automatique : dépendance cyclique détectée** (à corriger avant le patch, "
+                            "qui sera bloqué) :\n" + "".join(f"> - {m}\n" for m in cycles))
+        return True
+    except Exception as e:  # noqa: BLE001 - contrôle signalé, l'étape n'est pas bloquée par une erreur de l'outil
+        print(f"[DÉPENDANCES] ⚠️ Contrôle automatique des cycles impossible : {e}")
+        return True
 
 
 def clean_release_note(text: str) -> str:
