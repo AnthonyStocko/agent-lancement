@@ -363,6 +363,8 @@ def main():
     # Socle seul lu dans Bitbucket : la consigne d'accès au code vaut pour toutes les étapes (patch compris)
     if not jira_only and remote_code and repo_scope not in prompt:
         prompt += "\n\n=== CODE DU STANDARD ===\n" + repo_scope
+    # Contrôle des dépendances cycliques : à chaque lancement, toutes étapes (reprise d'analyse comprise)
+    prompt += "\n\n" + render_prompt("dependances_cycliques").strip() + "\n"
     print(f"=== Exécution Étape: {args.step.upper()} ===")
     print(f"Projet Jira          : {target_project}")
     print(f"Ticket Cible         : {target_issue}")
