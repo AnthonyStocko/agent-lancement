@@ -183,3 +183,12 @@ def test_std_only_project_is_unchanged(env, tmp_path, capsys):
     assert calls == [] and "[CODE CADRAGE]" not in out
     assert "checkout DEPOT" in launched.prompt and "Le code du Standard se lit UNIQUEMENT" in launched.prompt
     assert "Dépôt client (projet" not in launched.prompt
+
+
+@pytest.mark.parametrize("step", ["cadrage", "refine", "patch"])
+def test_every_launch_requires_the_cyclic_dependency_check(env, tmp_path, capsys, step):
+    """Chaque lancement, reprise d'analyse (refine) comprise, impose le contrôle des dépendances cycliques."""
+    launched, _, _ = run_step(env, tmp_path, capsys, step, "CLIX", f"{BASE}/projects/CLIX")
+    assert "AUCUNE DÉPENDANCE CYCLIQUE" in launched.prompt
+    assert "Contrôle des dépendances cycliques" in launched.prompt
+    assert "refais-le sur le code actuel" in launched.prompt
